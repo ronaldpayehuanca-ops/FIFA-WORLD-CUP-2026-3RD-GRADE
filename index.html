@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memory Game - World Cup 2026</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap');
+
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background: linear-gradient(135deg, #10b981 0%, #047857 100%);
+            min-height: 100vh;
+            margin: 0;
+            color: #ffffff;
+        }
+
+        /* 3D Card Effects */
+        .perspective-1000 {
+            perspective: 1000px;
+        }
+        .transform-style-3d {
+            transform-style: preserve-3d;
+            transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1);
+        }
+        .backface-hidden {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        .rotate-y-180 {
+            transform: rotateY(180deg);
+        }
+
+        /* Custom Scrollbar for Ranking */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.4);
+            border-radius: 4px;
+        }
+
+        .card-pattern {
+            background-color: #e11d48;
+            background-image: radial-gradient(circle at center, rgba(255,255,255,0.1) 0, rgba(255,255,255,0.1) 10px, transparent 10px),
+                              radial-gradient(circle at center, rgba(255,255,255,0.1) 0, rgba(255,255,255,0.1) 10px, transparent 10px);
+            background-size: 30px 30px;
+            background-position: 0 0, 15px 15px;
+        }
+    </style>
+</head>
+<body class="flex flex-col h-screen overflow-hidden">
+
+    <div id="app" class="flex-grow flex flex-col w-full h-full p-4 relative">
+        
+        <!-- LOGIN & RANKING SCREEN -->
+        <div id="login-screen" class="flex flex-col md:flex-row gap-8 w-full max-w-5xl mx-auto h-full items-center justify-center">
+            
+            <!-- Login Card -->
+            <div class="bg-white text-gray-800 rounded-3xl shadow-2xl p-8 w-full max-w-md text-center transform transition hover:scale-105 duration-300">
+                <div class="w-24 h-24 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4 border-4 border-green-500">
+                    <span class="text-5xl">⚽</span>
+                </div>
+                <h1 class="text-3xl font-bold text-green-700 mb-2">FIFA WORLD CUP 2026</h1>
+                <p class="text-gray-500 mb-6 font-semibold">Vocabulary Match!</p>
+                
+                <input type="text" id="player-name" placeholder="Your Name..." 
+                       class="w-full px-5 py-4 border-2 border-green-300 rounded-xl text-lg font-bold text-center focus:outline-none focus:border-green-500 mb-6 transition-colors shadow-inner"
+                       autocomplete="off" maxlength="15">
+                
+                <button onclick="startGame()" class="w-full bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white font-bold py-4 px-6 rounded-xl text-xl shadow-lg transform transition active:scale-95">
+                    PLAY NOW!
+                </button>
+            </div>
+
+            <!-- Ranking Panel -->
+            <div class="bg-white/10 backdrop-blur-md border border-white/20 rounded-3xl shadow-2xl p-6 w-full max-w-sm h-96 flex flex-col">
+                <h2 class="text-2xl font-bold text-yellow-300 mb-4 flex items-center justify-center gap-2">
+                    <span>🏆</span> Ranking
+                </h2>
+                <div id="ranking-list" class="flex-grow overflow-y-auto space-y-2 pr-2">
+                    <!-- Ranking items will be injected here -->
+                    <div class="text-center text-white/70 italic mt-10">No scores yet. Be the first!</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- GAME SCREEN -->
+        <div id="game-screen" class="hidden flex-col w-full max-w-6xl mx-auto h-full">
+            
+            <!-- Game Header -->
+            <div class="flex justify-between items-center bg-white/10 backdrop-blur-md border border-white/20 p-4 rounded-2xl mb-4 shadow-md">
+                <div class="flex items-center gap-4">
+                    <button onclick="showLogin()" class="bg-white/20 hover:bg-white/30 text-white p-2 rounded-lg transition">
+                        ⬅ Exit
+                    </button>
+                    <div class="font-bold text-xl">Player: <span id="current-player-display" class="text-yellow-300"></span></div>
+                </div>
+                <div class="text-center">
+                    <h2 class="text-3xl font-bold">FIFA WORLD CUP 2026</h2>
+                </div>
+                <div class="font-bold text-xl bg-green-900/50 px-4 py-2 rounded-xl border border-green-500/50 shadow-inner">
+                    Score: <span id="score-display" class="text-yellow-400 text-2xl">0</span>
+                </div>
+            </div>
+
+            <!-- Game Board Area -->
+            <div class="flex-grow flex items-center justify-center overflow-hidden">
+                <div id="game-board" class="w-full max-h-full aspect-[4/3] max-w-4xl grid gap-2 p-2">
+                    <!-- Grid injected via JS -->
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- CUSTOM MODAL (Victory) -->
+    <div id="victory-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-50">
+        <div class="bg-white text-gray-800 p-8 rounded-3xl shadow-2xl max-w-sm w-full text-center transform scale-90 transition-transform duration-300" id="victory-content">
+            <div class="text-6xl mb-4">🏆</div>
+            <h2 class="text-3xl font-bold text-green-600 mb-2">Great Job!</h2>
+            <p class="text-lg font-semibold text-gray-600 mb-6">You found all the matches!</p>
+            <p class="mb-6">Points earned: <span class="font-bold text-2xl text-blue-600">12</span></p>
+            <button onclick="closeVictoryAndReturn()" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-6 rounded-xl text-lg shadow-md transition active:scale-95">
+                Back to Menu
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Data Structure for Vocabulary (24 Pairs)
+        const vocabulary = [
+            { id: "mx", country: "Mexico", nationality: "Mexican", iso: "mx" },
+            { id: "za", country: "South Africa", nationality: "South African", iso: "za" },
+            { id: "kr", country: "Korea", nationality: "Korean", iso: "kr" },
+            { id: "cz", country: "Czechia", nationality: "Czech", iso: "cz" },
+            { id: "ca", country: "Canada", nationality: "Canadian", iso: "ca" },
+            { id: "ba", country: "Bosnia", nationality: "Bosnian", iso: "ba" },
+            { id: "qa", country: "Qatar", nationality: "Qatari", iso: "qa" },
+            { id: "ch", country: "Switzerland", nationality: "Swiss", iso: "ch" },
+            { id: "br", country: "Brazil", nationality: "Brazilian", iso: "br" },
+            { id: "ma", country: "Morocco", nationality: "Moroccan", iso: "ma" },
+            { id: "ht", country: "Haiti", nationality: "Haitian", iso: "ht" },
+            { id: "gb-sct", country: "Scotland", nationality: "Scottish", iso: "gb-sct" },
+            { id: "us", country: "United States", nationality: "American", iso: "us" },
+            { id: "py", country: "Paraguay", nationality: "Paraguayan", iso: "py" },
+            { id: "au", country: "Australia", nationality: "Australian", iso: "au" },
+            { id: "tr", country: "Turkey", nationality: "Turkish", iso: "tr" },
+            { id: "de", country: "Germany", nationality: "German", iso: "de" },
+            { id: "cw", country: "Curaçao", nationality: "Curaçaoan", iso: "cw" },
+            { id: "ci", country: "Ivory Coast", nationality: "Ivorian", iso: "ci" },
+            { id: "ec", country: "Ecuador", nationality: "Ecuadorian", iso: "ec" },
+            { id: "nl", country: "Netherlands", nationality: "Dutch", iso: "nl" },
+            { id: "jp", country: "Japan", nationality: "Japanese", iso: "jp" },
+            { id: "tn", country: "Tunisia", nationality: "Tunisian", iso: "tn" },
+            { id: "se", country: "Sweden", nationality: "Swedish", iso: "se" }
+        ];
+
+        // App State Variables
+        let rankingData = {}; // Format: { "pedro": { displayName: "Pedro", score: 5 } }
+        let currentPlayer = "";
+        let currentSessionScore = 0;
+        
+        let deck = []; // Array of card objects for the current game
+        let flippedCards = [];
+        let matchedPairs = 0;
+        let isBoardLocked = false;
+
+        let isToneInitialized = false;
+        let synthClick, synthMatch, synthFail, synthWin;
+
+        async function initAudio() {
+            if (isToneInitialized) return;
+            await Tone.start();
+            
+            // Simple short pop for clicking
+            synthClick = new Tone.MembraneSynth({ pitchDecay: 0.05, octaves: 4, oscillator: { type: "sine" }, envelope: { attack: 0.001, decay: 0.1, sustain: 0, release: 0.1 } }).toDestination();
+            synthClick.volume.value = -10;
+
+            // Happy chime for matches
+            synthMatch = new Tone.PolySynth(Tone.Synth, { oscillator: { type: "triangle" }, envelope: { attack: 0.05, decay: 0.1, sustain: 0.3, release: 1 } }).toDestination();
+            synthMatch.volume.value = -5;
+
+            // Soft friendly "uh-oh" for errors
+            synthFail = new Tone.PolySynth(Tone.Synth, { oscillator: { type: "triangle" }, envelope: { attack: 0.05, decay: 0.2, sustain: 0.1, release: 0.5 } }).toDestination();
+            synthFail.volume.value = -8;
+
+            // Victory arpeggio
+            synthWin = new Tone.PolySynth(Tone.Synth, { oscillator: { type: "square" }, envelope: { attack: 0.1, decay: 0.2, sustain: 0.2, release: 1.5 } }).toDestination();
+            synthWin.volume.value = -5;
+
+            isToneInitialized = true;
+        }
+
+        function playClick() { if (isToneInitialized) synthClick.triggerAttackRelease("C5", "32n"); }
+        function playMatch() { if (isToneInitialized) synthMatch.triggerAttackRelease(["C5", "E5", "G5"], "8n"); }
+        function playFail() { 
+            if (isToneInitialized) {
+                const now = Tone.now();
+                // A soft, friendly descending tone "uh-oh"
+                synthFail.triggerAttackRelease("D4", "16n", now);
+                synthFail.triggerAttackRelease("A3", "8n", now + 0.15);
+            }
+        }
+        function playWin() { 
+            if (isToneInitialized) {
+                const now = Tone.now();
+                synthWin.triggerAttackRelease("C4", "8n", now);
+                synthWin.triggerAttackRelease("E4", "8n", now + 0.15);
+                synthWin.triggerAttackRelease("G4", "8n", now + 0.3);
+                synthWin.triggerAttackRelease("C5", "4n", now + 0.45);
+            }
+        }
+
+        function updateRankingUI() {
+            const listEl = document.getElementById('ranking-list');
+            listEl.innerHTML = '';
+
+            // Convert object to array and sort by score descending
+            const sortedRank = Object.values(rankingData).sort((a, b) => b.score - a.score);
+
+            if (sortedRank.length === 0) {
+                listEl.innerHTML = '<div class="text-center text-white/70 italic mt-10">No scores yet. Be the first!</div>';
+                return;
+            }
+
+            sortedRank.forEach((user, index) => {
+                let badge = "🏅";
+                if (index === 0) badge = "🥇";
+                if (index === 1) badge = "🥈";
+                if (index === 2) badge = "🥉";
+
+                const row = document.createElement('div');
+                row.className = "flex justify-between items-center bg-black/20 p-3 rounded-xl";
+                row.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <span class="text-xl">${badge}</span>
+                        <span class="font-bold text-lg">${user.displayName}</span>
+                    </div>
+                    <div class="font-bold text-yellow-300 text-lg">${user.score} pts</div>
+                `;
+                listEl.appendChild(row);
+            });
+        }
+
+        async function startGame() {
+            const inputName = document.getElementById('player-name').value.trim();
+            if (!inputName) {
+                // Flash input red if empty
+                const inputEl = document.getElementById('player-name');
+                inputEl.classList.add('border-red-500', 'bg-red-50');
+                setTimeout(() => inputEl.classList.remove('border-red-500', 'bg-red-50'), 500);
+                return;
+            }
+
+            await initAudio(); // Start audio context on user gesture
+            playClick();
+
+            // Set up player
+            currentPlayer = inputName;
+            const key = inputName.toLowerCase();
+            if (!rankingData[key]) {
+                rankingData[key] = { displayName: inputName, score: 0 };
+            }
+            currentSessionScore = 0; // Reset visual score for new game, but ranking points accumulate
+
+            // Update UI
+            document.getElementById('current-player-display').innerText = inputName;
+            document.getElementById('score-display').innerText = currentSessionScore;
+
+            // Generate Board
+            generateGameData();
+            renderBoard();
+
+            // Switch Screens
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            document.getElementById('game-screen').classList.add('flex');
+        }
+
+        function showLogin() {
+            playClick();
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('flex');
+            document.getElementById('login-screen').classList.remove('hidden');
+            document.getElementById('player-name').value = '';
+            updateRankingUI();
+        }
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function generateGameData() {
+            // 1. Pick 12 random pairs
+            const shuffledVocab = shuffle([...vocabulary]);
+            const selectedPairs = shuffledVocab.slice(0, 12);
+
+            // 2. Create 24 card objects
+            deck = [];
+            selectedPairs.forEach((item) => {
+                // Card 1: Flag
+                deck.push({
+                    uid: Math.random().toString(36).substr(2, 9),
+                    matchId: item.id,
+                    type: 'flag',
+                    content: item.iso
+                });
+                // Card 2: Nationality
+                deck.push({
+                    uid: Math.random().toString(36).substr(2, 9),
+                    matchId: item.id,
+                    type: 'text',
+                    content: item.nationality
+                });
+            });
+
+            // 3. Shuffle deck
+            deck = shuffle(deck);
+            flippedCards = [];
+            matchedPairs = 0;
+            isBoardLocked = false;
+        }
+
+        function renderBoard() {
+            const board = document.getElementById('game-board');
+            board.innerHTML = '';
+            
+            // Grid definition: 7 columns (1 header + 6 content). 5 rows (1 header + 4 content).
+            // A grid of 7x5. 
+            // Columns: null, A, B, C, D, E, F
+            // Rows: null
+            //       1
+            //       2
+            //       3
+            //       4
+            
+            board.style.gridTemplateColumns = "repeat(7, 1fr)";
+            board.style.gridTemplateRows = "auto repeat(4, 1fr)";
+
+            const columns = ['A', 'B', 'C', 'D', 'E', 'F'];
+            
+            // TOP HEADER ROW
+            board.appendChild(createHeaderCell("")); // Top-left empty
+            columns.forEach(col => board.appendChild(createHeaderCell(col)));
+
+            let cardIndex = 0;
+
+            // ROWS 1 to 4
+            for (let row = 1; row <= 4; row++) {
+                // Row Header
+                board.appendChild(createHeaderCell(row.toString()));
+
+                // Columns A-F for this row
+                for (let col = 0; col < 6; col++) {
+                    const cardData = deck[cardIndex];
+                    const coord = `${columns[col]}${row}`; // e.g., A1
+                    
+                    const cardContainer = document.createElement('div');
+                    cardContainer.className = "perspective-1000 w-full h-full cursor-pointer";
+                    cardContainer.onclick = () => handleCardClick(cardData, cardContainer);
+
+                    const cardInner = document.createElement('div');
+                    cardInner.className = "relative w-full h-full transform-style-3d w-full h-full rounded-2xl shadow-lg";
+                    cardInner.id = `card-inner-${cardData.uid}`;
+
+                    // Front (Face Down visually, so it's the "back" in card games, but front in DOM)
+                    const cardFront = document.createElement('div');
+                    cardFront.className = "absolute w-full h-full backface-hidden rounded-xl border-4 border-white/20 card-pattern flex flex-col items-center justify-center";
+                    
+                    // Add Coordinate overlay to the back of the card so it's visible
+                    const coordLabel = document.createElement('span');
+                    coordLabel.className = "bg-white/90 text-red-700 font-bold px-3 py-1 rounded-full text-lg shadow-md";
+                    coordLabel.innerText = coord;
+                    
+                    const icon = document.createElement('span');
+                    icon.className = "text-4xl mt-2 opacity-50";
+                    icon.innerText = "⚽";
+
+                    cardFront.appendChild(coordLabel);
+                    cardFront.appendChild(icon);
+
+                    // Back (Face Up visually, revealing content)
+                    const cardBack = document.createElement('div');
+                    cardBack.className = "absolute w-full h-full backface-hidden rotate-y-180 rounded-xl border-4 border-green-400 bg-white flex items-center justify-center p-2 text-center";
+                    
+                    if (cardData.type === 'flag') {
+                        const img = document.createElement('img');
+                        img.src = `https://flagcdn.com/w160/${cardData.content}.png`;
+                        img.alt = "Flag";
+                        img.className = "w-full h-auto max-h-full object-contain rounded-md";
+                        cardBack.appendChild(img);
+                    } else {
+                        const text = document.createElement('span');
+                        text.className = "font-bold text-gray-800 break-words leading-tight";
+                        // Responsive text size based on length
+                        if (cardData.content.length > 12) {
+                            text.classList.add('text-[1.3vw]', 'md:text-xl'); 
+                        } else {
+                            text.classList.add('text-[1.8vw]', 'md:text-2xl', 'lg:text-3xl');
+                        }
+                        text.innerText = cardData.content;
+                        cardBack.appendChild(text);
+                    }
+
+                    cardInner.appendChild(cardFront);
+                    cardInner.appendChild(cardBack);
+                    cardContainer.appendChild(cardInner);
+                    board.appendChild(cardContainer);
+
+                    cardIndex++;
+                }
+            }
+        }
+
+        function createHeaderCell(text) {
+            const div = document.createElement('div');
+            div.className = "flex items-center justify-center font-bold text-2xl text-yellow-300 drop-shadow-md";
+            div.innerText = text;
+            return div;
+        }
+
+        function handleCardClick(cardData, cardContainer) {
+            if (isBoardLocked) return;
+            const inner = document.getElementById(`card-inner-${cardData.uid}`);
+            
+            // If already flipped, ignore
+            if (inner.classList.contains('rotate-y-180')) return;
+
+            playClick();
+
+            // Flip visual
+            inner.classList.add('rotate-y-180');
+            
+            flippedCards.push({ data: cardData, element: inner });
+
+            if (flippedCards.length === 2) {
+                checkMatch();
+            }
+        }
+
+        function checkMatch() {
+            isBoardLocked = true;
+            const [card1, card2] = flippedCards;
+
+            const isMatch = card1.data.matchId === card2.data.matchId;
+
+            if (isMatch) {
+                // Match logic
+                setTimeout(() => {
+                    playMatch();
+                    card1.element.classList.add('ring-4', 'ring-yellow-400', 'shadow-[0_0_15px_rgba(250,204,21,0.8)]');
+                    card2.element.classList.add('ring-4', 'ring-yellow-400', 'shadow-[0_0_15px_rgba(250,204,21,0.8)]');
+                    
+                    // Add score
+                    currentSessionScore++;
+                    document.getElementById('score-display').innerText = currentSessionScore;
+                    
+                    // Update global ranking
+                    const key = currentPlayer.toLowerCase();
+                    rankingData[key].score += 1;
+
+                    matchedPairs++;
+                    resetFlippedCards();
+
+                    // Check win
+                    if (matchedPairs === 12) {
+                        setTimeout(showVictory, 500);
+                    }
+                }, 400); // slight delay to let flip finish
+            } else {
+                // No match logic
+                setTimeout(() => playFail(), 400);
+                
+                setTimeout(() => {
+                    card1.element.classList.remove('rotate-y-180');
+                    card2.element.classList.remove('rotate-y-180');
+                    resetFlippedCards();
+                }, 2500); // 2.5 seconds delay before flipping back
+            }
+        }
+
+        function resetFlippedCards() {
+            flippedCards = [];
+            isBoardLocked = false;
+        }
+
+        function showVictory() {
+            playWin();
+            const modal = document.getElementById('victory-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            
+            // Pop in animation
+            setTimeout(() => {
+                document.getElementById('victory-content').classList.remove('scale-90');
+                document.getElementById('victory-content').classList.add('scale-100');
+            }, 10);
+        }
+
+        function closeVictoryAndReturn() {
+            playClick();
+            const modal = document.getElementById('victory-modal');
+            document.getElementById('victory-content').classList.remove('scale-100');
+            document.getElementById('victory-content').classList.add('scale-90');
+            
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                showLogin(); // Return to menu
+            }, 300);
+        }
+
+        // Initialize empty ranking on load
+        updateRankingUI();
+
+    </script>
+</body>
+</html>
